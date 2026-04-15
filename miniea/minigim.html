@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tree Clicker: Grow The Forest</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+   
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #020617; color: white; overflow: hidden; }
+        .tree-bounce { transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .tree-bounce:active { transform: scale(0.9); }
+        .particle { pointer-events: none; position: fixed; z-index: 50; }
+    </style>
+</head>
+<body x-data="gameHandler()" x-cloak>
+
+    <div class="fixed inset-0 pointer-events-none opacity-20">
+        <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-emerald-900 rounded-full blur-[120px]"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-teal-900 rounded-full blur-[120px]"></div>
+    </div>
+
+   
+    <header class="relative z-10 mt-8 text-center px-4">
+        <h1 class="text-4xl md:text-5xl font-black tracking-tighter bg-gradient-to-br from-emerald-400 to-teal-200 bg-clip-text text-transparent">
+            TREE CLICKER
+        </h1>
+        <p class="text-slate-400 mt-2 text-sm uppercase tracking-widest italic">Tumbuhkan Hutanmu</p>
+    </header>
+
+    <main class="relative z-10 flex flex-col items-center justify-center min-h-[70vh] w-full px-6">
+        
+        <template x-if="gameState === 'START'">
+            <div class="bg-slate-900/80 p-8 rounded-3xl border border-slate-700 backdrop-blur-xl shadow-2xl text-center w-full max-w-sm animate__animated animate__zoomIn">
+                <div class="mb-6 bg-slate-800 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto text-emerald-400 text-3xl">👤</div>
+                <h3 class="text-xl font-bold mb-2 text-white">Siapa Nama Forester?</h3>
+                <input x-model="playerName" type="text" placeholder="Ketik namamu..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-4">
+                <button @click="startGame" class="w-full bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold py-3 rounded-xl transition-all active:scale-95 shadow-lg">
+                    MULAI MENANAM
+                </button>
+            </div>
+        </template>
+
+       
+        <template x-if="gameState === 'PLAYING'">
+            <div class="flex flex-col items-center w-full">
+                <!-- Stats -->
+                <div class="flex gap-8 mb-12 bg-slate-900/40 p-6 rounded-2xl border border-slate-800 animate__animated animate__fadeInDown">
+                    <div class="text-center">
+                        <div class="text-slate-500 text-[10px] uppercase font-bold mb-1">SKOR</div>
+                        <div class="text-4xl font-black text-emerald-400" x-text="score"></div>
+                    </div>
+                    <div class="w-px h-full bg-slate-700"></div>
+                    <div class="text-center">
+                        <div class="text-slate-500 text-[10px] uppercase font-bold mb-1">WAKTU</div>
+                        <div class="text-4xl font-black" :class="timeLeft <= 3 ? 'text-red-500 animate-pulse' : 'text-white'" x-text="timeLeft + 's'"></div>
+                    </div>
+                </div>
+
+          
+                <div class="relative cursor-pointer select-none tree-bounce" @click="handleClick($event)">
+                    <div class="text-[100px] flex flex-col items-center drop-shadow-[0_0_40px_rgba(16,185,129,0.3)] transition-transform duration-300" :style="'transform: scale(' + treeStage.scale + ')'">
+                        <span x-text="treeStage.icon"></span>
+                        <div class="mt-4 px-4 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-[10px] font-bold text-emerald-300 uppercase tracking-widest" x-text="treeStage.label"></div>
+                    </div>
+                </div>
+
+                <div class="mt-16 text-slate-500 text-sm font-medium animate-bounce italic">KLIK POHONNYA!</div>
+            </div>
+        </template>
+
+       
+        <template x-if="gameState === 'END'">
+            <div class="bg-slate-900/80 p-10 rounded-3xl border border-slate-700 backdrop-blur-xl shadow-2xl text-center w-full max-w-sm animate__animated animate__fadeInUp">
+                <div class="mb-4 text-emerald-400 font-bold uppercase tracking-widest text-sm">Hasil Panen</div>
+                <h2 class="text-6xl font-black mb-2 text-white" x-text="score"></h2>
+                <p class="text-slate-400 mb-8 italic"><span x-text="playerName"></span>, pohonmu sudah cukup besar!</p>
+                <button @click="gameState = 'START'" class="w-full bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold py-3 rounded-xl shadow-lg">
+                    COBA LAGI
+                </button>
+            </div>
+        </template>
+    </main>
+
+    
+    <footer class="fixed bottom-6 w-full text-center text-slate-500 text-[10px] tracking-widest uppercase opacity-50">
+        HTML OFFLINE ENGINE • v1.0.1 • STABLE
+    </footer>
+
+    <script>
+       
+        function gameHandler() {
+            return {
+                gameState: 'START',
+                playerName: '',
+                score: 0,
+                timeLeft: 10,
+                timer: null,
+                treeStage: { label: 'Bibit Kecil', scale: 0.5, icon: '🌱' },
+
+                startGame() {
+                    if (!this.playerName.trim()) return;
+                    this.score = 0;
+                    this.timeLeft = 10;
+                    this.updateStage();
+                    this.gameState = 'PLAYING';
+                    
+                    if (this.timer) clearInterval(this.timer);
+                    this.timer = setInterval(() => {
+                        this.timeLeft--;
+                        if (this.timeLeft <= 0) {
+                            clearInterval(this.timer);
+                            this.gameState = 'END';
+                        }
+                    }, 1000);
+                },
+
+                handleClick(e) {
+                    this.score++;
+                    this.updateStage();
+                    this.createVFX(e.clientX, e.clientY);
+                },
+
+                updateStage() {
+                    if (this.score <= 20) this.treeStage = { label: 'Bibit Kecil', scale: 0.6, icon: '🌱' };
+                    else if (this.score <= 50) this.treeStage = { label: 'Tunas Muda', scale: 0.9, icon: '🌿' };
+                    else if (this.score <= 100) this.treeStage = { label: 'Pohon Sedang', scale: 1.3, icon: '🌳' };
+                    else this.treeStage = { label: 'Pohon Megah', scale: 1.8, icon: '🌲' };
+                },
+
+                createVFX(x, y) {
+                    const txt = document.createElement('div');
+                    txt.innerText = '+1';
+                    txt.className = 'particle text-xl font-bold text-white animate__animated animate__fadeOutUp';
+                    txt.style.left = x + 'px';
+                    txt.style.top = (y - 50) + 'px';
+                    document.body.appendChild(txt);
+                    setTimeout(() => txt.remove(), 1000);
+
+                    const leaf = document.createElement('div');
+                    leaf.innerText = '🍃';
+                    leaf.className = 'particle text-xl animate__animated animate__fadeOutDown';
+                    leaf.style.left = (x + (Math.random() - 0.5) * 100) + 'px';
+                    leaf.style.top = y + 'px';
+                    document.body.appendChild(leaf);
+                    setTimeout(() => leaf.remove(), 1000);
+                }
+            }
+        }
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</body>
+</html>
